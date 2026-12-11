@@ -5,3 +5,6 @@ hideGenerationTimestamp: true
 modelPropertyNaming: original
 enumPropertyNaming: original
 fileNaming: PascalCase
+gitHost: github.com
+gitUserId: OpenPlexApi
+gitRepoId: OpenPlexApi.TypeScript.SDK
