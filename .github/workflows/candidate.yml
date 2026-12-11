@@ -83,7 +83,7 @@ jobs:
           mkdir -p candidate
           npm pack ./src --ignore-scripts --pack-destination candidate
           mkdir -p "$RUNNER_TEMP/package-test"
-          npm install --prefix "$RUNNER_TEMP/package-test" --ignore-scripts --no-save candidate/*.tgz
+          npm install --prefix "$RUNNER_TEMP/package-test" --ignore-scripts --no-save "$GITHUB_WORKSPACE"/candidate/*.tgz
           NODE_PATH="$RUNNER_TEMP/package-test/node_modules" npm test
           cp -a src package.json package-lock.json candidate/
           cat > candidate/generation-manifest.json <<EOF
