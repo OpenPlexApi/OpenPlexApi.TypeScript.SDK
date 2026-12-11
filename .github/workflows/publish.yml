@@ -54,6 +54,7 @@ jobs:
           tar -xzf candidate/candidate.tar.gz -C "$RUNNER_TEMP/exact-candidate"
           exact="$RUNNER_TEMP/exact-candidate/candidate"
           (cd "$exact" && sha256sum --check SHA256SUMS)
+          jq -e '.state == "ready"' "$exact/result.json"
           jq -e '.state == "ready" and .reviewed == true' "$exact/version-impact.json"
           jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$(jq -r .head_sha "$RUNNER_TEMP/run.json")" '.schemaVersion == 1 and .sdk.repository == $repo and .sdk.inputCommit == $sha and .sdk.language == "typescript"' "$exact/generation-manifest.json"
           version=$(jq -r .sdk.version "$exact/generation-manifest.json")
