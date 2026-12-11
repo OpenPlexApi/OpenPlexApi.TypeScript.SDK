@@ -2,6 +2,8 @@
 
 Generated TypeScript Fetch client for OpenPlex API. Package releases are independently versioned from the API specification.
 
+The unscoped npm package is managed by the `open-plex-api` organization’s team. Generated package metadata credits **OpenPlex API** as author. Publisher attribution is separate: the initial release was published by its maintainer, while subsequent OIDC releases identify GitHub Actions and the OpenPlexApi repository.
+
 Operation-specific service routing and JSON negotiation are implemented by a small tracked Java generator extension and native TypeScript template overrides. The extension is compiled against the checksum-pinned OpenAPI Generator 7.28.0 JAR; no emitted source is rewritten.
 
 ## Install and use

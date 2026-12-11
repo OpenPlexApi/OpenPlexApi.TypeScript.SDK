@@ -3,6 +3,10 @@
   "version": "0.2.0",
   "description": "Generated OpenPlex API client",
   "license": "MIT",
+  "author": {
+    "name": "OpenPlex API",
+    "url": "https://github.com/OpenPlexApi"
+  },
   "main": "dist/src/index.js",
   "types": "dist/src/index.d.ts",
   "scripts": {
