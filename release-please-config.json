@@ -1,4 +1,5 @@
 {
   "packages": { ".": { "release-type": "node", "package-name": "openplexapi" } },
+  "last-release-sha": "604a30469dd94e464ab4e070901040fd5fced67a",
   "include-component-in-tag": false
 }
