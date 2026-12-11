@@ -1,0 +1,22 @@
+{
+  "name": "openplexapi",
+  "version": "0.1.0",
+  "description": "Generated OpenPlex API client",
+  "license": "MIT",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "scripts": {
+    "build": "npm --prefix src run build",
+    "api-report": "npm run build && api-extractor run --local",
+    "version-gate": "bash scripts/check-api.sh",
+    "test": "node --test test/*.test.js && bash tests/version-gate.sh",
+    "prepare": "npm run build"
+  },
+  "devDependencies": {
+    "@microsoft/api-extractor": "7.61.0",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,32 @@
+name: Report SDK result
+on:
+  workflow_run:
+    workflows: [Candidate, Publish approved candidate]
+    types: [completed]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  report:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdk-result-${{ github.event.workflow_run.run_attempt }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: result
+      - name: Mark publication result
+        if: github.event.workflow_run.name == 'Publish approved candidate'
+        run: jq '.state = "published"' result/result.json > result/result.tmp && mv result/result.tmp result/result.json
+      - name: Dispatch result to spec repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          SDK_REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          jq -n --arg repo "$SDK_REPOSITORY" --arg run "$RUN_ID" --arg attempt "$RUN_ATTEMPT" '{event_type:"sdk-result",client_payload:{sdk_repository:$repo,run_id:$run,run_attempt:$attempt}}' | gh api repos/OpenPlexApi/OpenPlexApi.Specification/dispatches --input -

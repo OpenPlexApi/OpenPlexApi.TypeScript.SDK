@@ -1,0 +1,4 @@
+{
+  "packages": { ".": { "release-type": "node", "package-name": "openplexapi" } },
+  "include-component-in-tag": false
+}

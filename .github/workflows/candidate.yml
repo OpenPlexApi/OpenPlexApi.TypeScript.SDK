@@ -1,0 +1,110 @@
+name: Candidate
+on:
+  workflow_dispatch:
+    inputs:
+      spec_tag:
+        description: Published spec release tag vMAJOR.MINOR.PATCH
+        required: true
+        type: string
+      sdk_sha:
+        description: Exact SDK commit SHA; defaults to manual workflow commit
+        required: false
+        type: string
+      sdk_version:
+        description: Independent SDK SemVer override
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sdk_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Download pinned generator
+        run: curl -fsSL https://repo1.maven.org/maven2/org/openapitools/openapi-generator-cli/7.28.0/openapi-generator-cli-7.28.0.jar -o "$RUNNER_TEMP/openapi-generator-cli.jar" && echo '5790e99b92fb0d3c423aebe524222fbb7b835e7088bafcc4f241f93f73845b00  '"$RUNNER_TEMP/openapi-generator-cli.jar" | sha256sum --check -
+      - name: Validate inputs and spec release checksums
+        env:
+          SPEC_TAG: ${{ inputs.spec_tag }}
+          SDK_SHA_INPUT: ${{ inputs.sdk_sha }}
+          SDK_VERSION_INPUT: ${{ inputs.sdk_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ -z "$SDK_SHA_INPUT" || "$SDK_SHA_INPUT" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "${SDK_SHA_INPUT:-$GITHUB_SHA}"
+          [[ "$SPEC_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          gh release view "$SPEC_TAG" --repo OpenPlexApi/OpenPlexApi.Specification --json isDraft > "$RUNNER_TEMP/release.json"
+          jq -e '.isDraft == false' "$RUNNER_TEMP/release.json"
+          mkdir -p "$RUNNER_TEMP/spec"
+          gh release download "$SPEC_TAG" --repo OpenPlexApi/OpenPlexApi.Specification --pattern plex-open-api.yaml --pattern plex-open-api.yaml.sha256 --pattern spec-manifest.json --dir "$RUNNER_TEMP/spec"
+          cd "$RUNNER_TEMP/spec"
+          sha256sum --check plex-open-api.yaml.sha256
+          test "$(jq -r '.spec.tag' spec-manifest.json)" = "$SPEC_TAG"
+          test "$(jq -r '.spec.bundleSha256' spec-manifest.json)" = "$(sha256sum plex-open-api.yaml | cut -d' ' -f1)"
+          test "$(jq -r '.spec.version' spec-manifest.json)" = "${SPEC_TAG#v}"
+          {
+            echo "SPEC_SHA=$(jq -r '.spec.commit' spec-manifest.json)"
+            echo "SPEC_SHA256=$(sha256sum plex-open-api.yaml | cut -d' ' -f1)"
+            echo "BUNDLE=$RUNNER_TEMP/spec/plex-open-api.yaml"
+            echo "SPEC_TAG=$SPEC_TAG"
+            echo "SDK_SHA=${SDK_SHA_INPUT:-$GITHUB_SHA}"
+            VERSION="${SDK_VERSION_INPUT:-$(jq -r '.version' "$GITHUB_WORKSPACE/package.json")}"
+            [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]
+            echo "SDK_VERSION=$VERSION"
+          } >> "$GITHUB_ENV"
+      - name: Generate TypeScript Fetch client
+        env:
+          BUNDLE: ${{ env.BUNDLE }}
+          SDK_VERSION: ${{ env.SDK_VERSION }}
+        run: java -jar "$RUNNER_TEMP/openapi-generator-cli.jar" generate -i "$BUNDLE" -g typescript-fetch -o src -c openapi-generator-config.yaml -t templates --name-mappings='Guid=ExternalGuids,Rating=ExternalRatings,urls[]=webhookUrls' --model-name-mappings=MediaContainer=PlexMediaContainer --import-mappings=MediaQuery=MediaQuery --operation-id-name-mappings=addUserWebhook=replaceUserWebhooks --global-property=skipFormModel=false --inline-schema-options=RESOLVE_INLINE_ENUMS=true --additional-properties=npmVersion="$SDK_VERSION"
+      - name: Install locked package dependencies
+        run: npm ci --ignore-scripts
+      - name: Validate reviewed API impact and SDK version
+        env:
+          CANDIDATE_VERSION: ${{ env.SDK_VERSION }}
+          SPEC_SHA256: ${{ env.SPEC_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: npm run version-gate -- "$CANDIDATE_VERSION" "$SPEC_SHA256"
+      - run: npm run build
+      - name: Pack and test generated package
+        run: |
+          set -euo pipefail
+          mkdir -p candidate
+          npm pack ./src --ignore-scripts --pack-destination candidate
+          mkdir -p "$RUNNER_TEMP/package-test"
+          npm install --prefix "$RUNNER_TEMP/package-test" --ignore-scripts --no-save candidate/*.tgz
+          NODE_PATH="$RUNNER_TEMP/package-test/node_modules" npm test
+          cp -a src package.json package-lock.json candidate/
+          cat > candidate/generation-manifest.json <<EOF
+          {"schemaVersion":1,"spec":{"repository":"OpenPlexApi/OpenPlexApi.Specification","version":"${SPEC_TAG#v}","tag":"$SPEC_TAG","commit":"$SPEC_SHA","bundleAsset":"plex-open-api.yaml","bundleSha256":"$SPEC_SHA256"},"sdk":{"repository":"$GITHUB_REPOSITORY","inputCommit":"$SDK_SHA","language":"typescript","version":"$SDK_VERSION"},"generator":{"name":"OpenAPI Generator","version":"7.28.0","jarSha256":"$(sha256sum "$RUNNER_TEMP/openapi-generator-cli.jar"|cut -d' ' -f1)","generator":"typescript-fetch"},"configuration":{"path":"openapi-generator-config.yaml","sha256":"$(sha256sum openapi-generator-config.yaml|cut -d' ' -f1)"},"build":{"node":"$(node --version)","npm":"$(npm --version)","lockSha256":"$(sha256sum package-lock.json|cut -d' ' -f1)","runUrl":"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"},"verification":{"build":"passed","behavior":"passed"}}
+          EOF
+          state=$(jq -r '.state' version-impact.json)
+          cp version-impact.json candidate/version-impact.json
+          cp etc/openplexapi.api.md candidate/openplexapi.api.md
+          jq -n --arg spec "$SPEC_TAG" --arg version "$SDK_VERSION" --arg state "$state" --arg sha "$SDK_SHA" --arg attempt "$GITHUB_RUN_ATTEMPT" '{spec_tag:$spec,sdk_version:$version,state:$state,sdk_sha:$sha,run_attempt:$attempt}' > candidate/result.json
+          (cd candidate && find . -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/SHA256SUMS")
+          cp "$RUNNER_TEMP/SHA256SUMS" candidate/SHA256SUMS
+          tar -czf candidate.tar.gz candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          path: candidate.tar.gz
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-result-${{ github.run_attempt }}
+          path: candidate/result.json
+          if-no-files-found: error

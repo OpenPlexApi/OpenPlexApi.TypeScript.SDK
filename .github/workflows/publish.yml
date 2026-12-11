@@ -1,0 +1,139 @@
+name: Publish approved candidate
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_attempt:
+        description: Exact Candidate run attempt
+        required: true
+        type: string
+      candidate_run:
+        description: Exact successful Candidate run ID
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: sdk-release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reject publication while SDK acceptance is blocked
+        run: |
+          echo 'Publication is disabled: full generated-package acceptance has not passed.' >&2
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require registry token before publishing
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: test -n "$NPM_TOKEN" || { echo 'NPM_TOKEN is required; no package was published.' >&2; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-${{ inputs.candidate_run }}-${{ inputs.candidate_attempt }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.candidate_run }}
+          path: candidate
+      - name: Verify completed successful Candidate and artifact digests
+        env:
+          RUN_ID: ${{ inputs.candidate_run }}
+          CANDIDATE_ATTEMPT: ${{ inputs.candidate_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" --argjson attempt "$CANDIDATE_ATTEMPT" '.conclusion == "success" and .status == "completed" and .run_attempt == $attempt and .event == "workflow_dispatch" and .path == ".github/workflows/candidate.yml" and .head_repository.full_name == $repo and .head_branch == $branch' "$RUNNER_TEMP/run.json"
+          [[ "$CANDIDATE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          mkdir -p "$RUNNER_TEMP/exact-candidate"
+          tar -xzf candidate/candidate.tar.gz -C "$RUNNER_TEMP/exact-candidate"
+          exact="$RUNNER_TEMP/exact-candidate/candidate"
+          (cd "$exact" && sha256sum --check SHA256SUMS)
+          jq -e '.state == "ready" and .reviewed == true' "$exact/version-impact.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$(jq -r .head_sha "$RUNNER_TEMP/run.json")" '.schemaVersion == 1 and .sdk.repository == $repo and .sdk.inputCommit == $sha and .sdk.language == "typescript"' "$exact/generation-manifest.json"
+          version=$(jq -r .sdk.version "$exact/generation-manifest.json")
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          packages=("$exact"/*.tgz)
+          test "${#packages[@]}" = 1
+          tar -xOf "${packages[0]}" package/package.json | jq -e --arg version "$version" '.name == "openplexapi" and .version == $version'
+          {
+            echo "SDK_VERSION=$version"
+            echo "EXACT=$exact"
+            echo "PACKAGE=${packages[0]}"
+          } >> "$GITHUB_ENV"
+      - name: Commit only candidate generated tree on exact source commit and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source_sha=$(jq -r .sdk.inputCommit "$EXACT/generation-manifest.json")
+          git checkout --detach "$source_sha"
+          rsync -r --delete "$EXACT/src/" src/
+          cp "$EXACT/package.json" "$EXACT/package-lock.json" .
+          git add -f -A -- src package.json package-lock.json
+          tree=$(git write-tree)
+          tag="v$SDK_VERSION"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-parse "$tag^{tree}")" = "$tree"
+          else
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --allow-empty -m "chore(release): publish TypeScript SDK $tag"
+            git tag "$tag"
+            git push --atomic origin "HEAD:refs/heads/sdk-release-$tag" "refs/tags/$tag"
+          fi
+      - name: Stage and verify immutable GitHub assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$SDK_VERSION"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null; then
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$tag" --notes "Exact tested SDK candidate. See generation-manifest.json."
+          fi
+          for file in "$PACKAGE" "$EXACT/generation-manifest.json" "$EXACT/openplexapi.api.md" "$EXACT/version-impact.json"; do
+            name=$(basename "$file")
+            assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+            if grep -Fxq "$name" <<< "$assets"; then
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$name" --output "$RUNNER_TEMP/$name"
+              cmp "$file" "$RUNNER_TEMP/$name"
+            else
+              test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+              gh release upload "$tag" "$file" --repo "$GITHUB_REPOSITORY"
+            fi
+          done
+      - name: Publish frozen package artifact without rebuilding
+        working-directory: ${{ runner.temp }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          url="https://registry.npmjs.org/openplexapi/$SDK_VERSION"
+          status=$(curl --silent --show-error --max-time 30 --output registry.json --write-out '%{http_code}' "$url")
+          if [[ "$status" == 404 ]]; then
+            npm publish "$PACKAGE" --ignore-scripts --access public --registry https://registry.npmjs.org
+            curl --fail --silent --show-error --max-time 30 "$url" --output registry.json
+          else
+            test "$status" = 200
+          fi
+          jq -e --arg version "$SDK_VERSION" '.name == "openplexapi" and .version == $version' registry.json
+          tarball=$(jq -er '.dist.tarball' registry.json)
+          [[ "$tarball" == https://registry.npmjs.org/openplexapi/-/* ]]
+          curl --fail --silent --show-error --max-time 30 "$tarball" --output published.tgz
+          cmp "$PACKAGE" published.tgz
+      - name: Finalize verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "v$SDK_VERSION" --repo "$GITHUB_REPOSITORY" --draft=false
+      - name: Write publication result artifact
+        run: |
+          mkdir -p result
+          jq --arg attempt "$GITHUB_RUN_ATTEMPT" '{spec_tag:.spec.tag,sdk_version:.sdk.version,sdk_sha:.sdk.inputCommit,state:"published",run_attempt:$attempt}' "$EXACT/generation-manifest.json" > result/result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-result-${{ github.run_attempt }}
+          path: result/result.json
