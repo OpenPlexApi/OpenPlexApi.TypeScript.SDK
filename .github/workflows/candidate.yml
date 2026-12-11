@@ -48,14 +48,13 @@ jobs:
           gh release view "$SPEC_TAG" --repo OpenPlexApi/OpenPlexApi.Specification --json isDraft > "$RUNNER_TEMP/release.json"
           jq -e '.isDraft == false' "$RUNNER_TEMP/release.json"
           mkdir -p "$RUNNER_TEMP/spec"
-          gh release download "$SPEC_TAG" --repo OpenPlexApi/OpenPlexApi.Specification --pattern plex-open-api.yaml --pattern plex-open-api.yaml.sha256 --pattern spec-manifest.json --dir "$RUNNER_TEMP/spec"
+          gh release download "$SPEC_TAG" --repo OpenPlexApi/OpenPlexApi.Specification --pattern plex-open-api.yaml --pattern plex-open-api.yaml.sha256 --dir "$RUNNER_TEMP/spec"
           cd "$RUNNER_TEMP/spec"
           sha256sum --check plex-open-api.yaml.sha256
-          test "$(jq -r '.spec.tag' spec-manifest.json)" = "$SPEC_TAG"
-          test "$(jq -r '.spec.bundleSha256' spec-manifest.json)" = "$(sha256sum plex-open-api.yaml | cut -d' ' -f1)"
-          test "$(jq -r '.spec.version' spec-manifest.json)" = "${SPEC_TAG#v}"
+          SPEC_SHA=$(gh api "repos/OpenPlexApi/OpenPlexApi.Specification/commits/$SPEC_TAG" --jq .sha)
+          [[ "$SPEC_SHA" =~ ^[0-9a-f]{40}$ ]]
           {
-            echo "SPEC_SHA=$(jq -r '.spec.commit' spec-manifest.json)"
+            echo "SPEC_SHA=$SPEC_SHA"
             echo "SPEC_SHA256=$(sha256sum plex-open-api.yaml | cut -d' ' -f1)"
             echo "BUNDLE=$RUNNER_TEMP/spec/plex-open-api.yaml"
             echo "SPEC_TAG=$SPEC_TAG"

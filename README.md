@@ -12,7 +12,7 @@ Generated service clients accept `Configuration` from the generated package, inc
 
 ## Generation and release
 
-Candidate generation takes an immutable published `spec_tag`, verifies `plex-open-api.yaml.sha256` and release `spec-manifest.json`, and uses OpenAPI Generator 7.28.0 pinned by SHA-256. It records provenance in `generation-manifest.json` and uploads a frozen candidate artifact. Publication is explicitly disabled until full compilation and behavioral gates pass. Callback and release-proposal workflows require the fine-grained `RELEASE_TOKEN`; publication also uses the protected `sdk-release` environment.
+Candidate generation takes a published `spec_tag`, verifies `plex-open-api.yaml.sha256`, resolves the tag's exact commit, and uses OpenAPI Generator 7.28.0 pinned by SHA-256. It records provenance in `generation-manifest.json` and uploads a frozen candidate artifact. No separate spec-manifest release asset is required. Publication remains disabled pending the separately approved live rehearsal. Callback and release-proposal workflows require `RELEASE_TOKEN`; publication also uses the protected `sdk-release` environment.
 
 SDK versions are proposed independently through Conventional Commits and release-please. Candidate publication is not triggered by merges or release proposals.
 

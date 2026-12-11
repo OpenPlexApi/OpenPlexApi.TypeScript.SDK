@@ -47,10 +47,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$CANDIDATE_ATTEMPT" > "$RUNNER_TEMP/run.json"
           jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" --argjson attempt "$CANDIDATE_ATTEMPT" '.conclusion == "success" and .status == "completed" and .run_attempt == $attempt and .event == "workflow_dispatch" and .path == ".github/workflows/candidate.yml" and .head_repository.full_name == $repo and .head_branch == $branch' "$RUNNER_TEMP/run.json"
-          [[ "$CANDIDATE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
           mkdir -p "$RUNNER_TEMP/exact-candidate"
           tar -xzf candidate/candidate.tar.gz -C "$RUNNER_TEMP/exact-candidate"
           exact="$RUNNER_TEMP/exact-candidate/candidate"

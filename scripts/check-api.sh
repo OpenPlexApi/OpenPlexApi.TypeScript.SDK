@@ -30,11 +30,11 @@ if [[ -n "$releases" ]]; then
   IFS=. read -r new_major new_minor _ <<< "$current_spec"
   if (( new_major > old_major )); then spec_bump=major
   elif (( new_major == old_major && new_minor > old_minor )); then spec_bump=minor
-  elif [[ "$spec_sha" != "$(jq -r .spec.bundleSha256 temp/baseline/generation-manifest.json)" ]]; then spec_bump=patch; fi
+  elif [[ "$spec_sha" != "$(jq -r .spec.bundleSha256 temp/baseline/generation-manifest.json)" ]]; then spec_bump='patch'; fi
   git log "$baseline_ref..HEAD" --pretty=%B > temp/commits.txt
   if grep -Eq '^([a-z]+)(\([^)]*\))?!:|^BREAKING CHANGE:' temp/commits.txt; then commit_bump=major
   elif grep -Eq '^feat(\([^)]*\))?:' temp/commits.txt; then commit_bump=minor
-  elif grep -Eq '^fix(\([^)]*\))?:' temp/commits.txt; then commit_bump=patch; fi
+  elif grep -Eq '^fix(\([^)]*\))?:' temp/commits.txt; then commit_bump='patch'; fi
 fi
 api_result=review-required
 if [[ -f version-impact.review.json ]]; then
