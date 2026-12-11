@@ -18,6 +18,8 @@ Candidate generation takes a published `spec_tag`, verifies `plex-open-api.yaml.
 
 SDK versions are proposed independently through Conventional Commits and release-please. Candidate publication is not triggered by merges or release proposals.
 
+npm publication uses GitHub OIDC Trusted Publishing only; no `NPM_TOKEN` or token fallback is configured. Register owner `OpenPlexApi`, repository `OpenPlexApi.TypeScript.SDK`, workflow `publish.yml`, environment `sdk-release`, with direct publishing allowed. The environment has no required reviewers: manually launching the workflow is the approval. npm currently requires the package to exist before its trusted publisher can be configured; until that registry prerequisite is resolved, publication remains blocked rather than switching to a token.
+
 The held publication workflow verifies the successful candidate run and checksums, tags the exact candidate source tree, and stages immutable GitHub assets before uploading the tested npm tarball. Retries compare existing tag trees, release assets and registry tarball bytes; the published callback is emitted only after registry verification. This path has not been exercised end to end and remains unconditionally blocked by its first step until full SDK acceptance passes.
 
 Candidate generation uses supported OpenAPI Generator name/model mappings, import/operation mappings and inline enum resolution to preserve the `guid`/`Guid`, `rating`/`Rating` and webhook form wire fields while producing typed client models. The publication workflow remains unconditionally blocked pending complete SDK acceptance and approval. XML decoding and WebSocket upgrade semantics are not provided as a separate SDK facade. Report issues in the OpenPlexApi SDK repository.
