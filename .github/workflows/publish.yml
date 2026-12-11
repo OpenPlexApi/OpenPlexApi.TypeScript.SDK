@@ -10,6 +10,10 @@ on:
         description: Exact successful Candidate run ID
         required: true
         type: string
+      candidate_sha:
+        description: Exact full SDK source SHA approved for publication
+        required: true
+        type: string
 permissions:
   actions: read
   contents: write
@@ -44,10 +48,11 @@ jobs:
         env:
           RUN_ID: ${{ inputs.candidate_run }}
           CANDIDATE_ATTEMPT: ${{ inputs.candidate_attempt }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_ATTEMPT" =~ ^[1-9][0-9]*$ && "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$CANDIDATE_ATTEMPT" > "$RUNNER_TEMP/run.json"
           jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" --argjson attempt "$CANDIDATE_ATTEMPT" '.conclusion == "success" and .status == "completed" and .run_attempt == $attempt and .event == "workflow_dispatch" and .path == ".github/workflows/candidate.yml" and .head_repository.full_name == $repo and .head_branch == $branch' "$RUNNER_TEMP/run.json"
           mkdir -p "$RUNNER_TEMP/exact-candidate"
@@ -56,7 +61,7 @@ jobs:
           (cd "$exact" && sha256sum --check SHA256SUMS)
           jq -e '.state == "ready"' "$exact/result.json"
           jq -e '.state == "ready" and .reviewed == true' "$exact/version-impact.json"
-          jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$(jq -r .head_sha "$RUNNER_TEMP/run.json")" '.schemaVersion == 1 and .sdk.repository == $repo and .sdk.inputCommit == $sha and .sdk.language == "typescript"' "$exact/generation-manifest.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$CANDIDATE_SHA" '.schemaVersion == 1 and .sdk.repository == $repo and .sdk.inputCommit == $sha and .sdk.language == "typescript"' "$exact/generation-manifest.json"
           version=$(jq -r .sdk.version "$exact/generation-manifest.json")
           [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           packages=("$exact"/*.tgz)

@@ -7,7 +7,7 @@ for digest in "$spec_sha" "$config_sha" "$source_sha" "$api_report_sha"; do [[ "
 [[ "$baseline_report_sha" == initial || "$baseline_report_sha" =~ ^[0-9a-f]{64}$ ]]
 [[ "$baseline" == initial || "$baseline" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]
 [[ "$candidate" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]
-for key_value in "baselineVersion:$baseline" "specSha256:$spec_sha" "configurationSha256:$config_sha" "sourceTreeSha256:$source_sha" "apiReportSha256:$api_report_sha" "baselineApiReportSha256:$baseline_report_sha" "apiResult:$api_result" "specBump:$spec_bump" "commitBump:$commit_bump"; do
+for key_value in "baselineVersion:$baseline" "candidateVersion:$candidate" "specSha256:$spec_sha" "configurationSha256:$config_sha" "sourceTreeSha256:$source_sha" "apiReportSha256:$api_report_sha" "baselineApiReportSha256:$baseline_report_sha" "apiResult:$api_result" "specBump:$spec_bump" "commitBump:$commit_bump"; do
   key=${key_value%%:*}; expected=${key_value#*:}
   [[ "$(jq -er --arg key "$key" '.[$key] | strings' "$impact")" == "$expected" ]] || { echo "Evidence $key mismatch" >&2; exit 1; }
 done

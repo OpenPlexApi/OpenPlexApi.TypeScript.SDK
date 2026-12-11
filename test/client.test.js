@@ -3,6 +3,28 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const { Configuration, PlexTvUsersApi, PlexTvV2GeneralApi, AddUserWebhookRequestUrls } = require('openplexapi');
 
+test('Plex.tv v2 operations use their declared service paths and JSON preference', async () => {
+  const requests = [];
+  const server = http.createServer((request, response) => {
+    requests.push({ url: request.url, accept: request.headers.accept });
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end('{"country":"US"}');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const api = new PlexTvV2GeneralApi(new Configuration({
+      basePath: `http://127.0.0.1:${server.address().port}`,
+    }));
+    await api.getGeoIP({ xPlexClientIdentifier: 'fixture-device' });
+    await api.getUserWebhooks();
+    assert.deepEqual(requests, [
+      { url: '/api/v2/geoip', accept: 'application/json' },
+      { url: '/api/v2/user/webhooks', accept: 'application/json' },
+    ]);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
 test('hosted account client uses declared origin, client identifier and token', async () => {
   const server = http.createServer((request, response) => {
     assert.equal(request.url, '/users/account.json');

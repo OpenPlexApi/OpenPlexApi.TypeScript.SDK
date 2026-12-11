@@ -2,6 +2,8 @@
 
 Generated TypeScript Fetch client for OpenPlex API. Package releases are independently versioned from the API specification.
 
+**Release blocked:** the audit found incorrect routing for clients mixing operation-specific server prefixes (for example GeoIP and webhooks), and missing JSON negotiation headers. The regression test is intentionally failing until the generator exposes or correctly applies that metadata. Do not publish this SDK or treat the earlier green build as complete runtime acceptance.
+
 ## Install and use
 
 ```sh
