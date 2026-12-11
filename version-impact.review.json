@@ -1,16 +1,16 @@
 {
   "reviewed": true,
-  "reviewer": "JasonLandbridge",
-  "rationale": "Approved initial openplexapi 0.2.0 API from tested candidate 48832662366 attempt 1; no prior npm release baseline.",
-  "baselineVersion": "initial",
-  "candidateVersion": "0.2.0",
-  "requiredBump": "minor",
+  "reviewer": "OpenPlex maintainer assistant",
+  "rationale": "Candidate 48857354498 attempt 1 implements unchanged spec v0.3.1. Generated TypeScript source and public API report hashes match published 0.2.0 exactly; package changes are version and OpenPlex API author attribution. Candidate build, packed-package HTTP tests and version-gate tests passed. Patch publication requested by maintainer.",
+  "baselineVersion": "0.2.0",
+  "candidateVersion": "0.2.1",
+  "requiredBump": "patch",
   "apiResult": "compatible",
   "specBump": "none",
-  "commitBump": "none",
+  "commitBump": "patch",
   "specSha256": "f8a9ba13107fb6b82b21058696e209d8f9b527c1f87f86b22fd92a388658f421",
-  "configurationSha256": "3a2489ad16b6a40e558fb83e1b5992be2c557c11fe3b9be34f3a0d7a55460495",
+  "configurationSha256": "8f3ed3bc7be66abe2bc8731e4d02b6f69a758fc08b84e3ebfe359995bc68f56b",
   "sourceTreeSha256": "529f2279af01515bba932e538292c89a3739bd720b7e33c290fafa35338cb0d5",
   "apiReportSha256": "fa570e5fcc7d9e2d85ebeb73ebefcb7b1efc93feb36b26d08562b08dede7ef9c",
-  "baselineApiReportSha256": "initial"
+  "baselineApiReportSha256": "fa570e5fcc7d9e2d85ebeb73ebefcb7b1efc93feb36b26d08562b08dede7ef9c"
 }
