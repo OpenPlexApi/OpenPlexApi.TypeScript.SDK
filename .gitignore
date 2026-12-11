@@ -5,3 +5,5 @@ temp/
 candidate/
 candidate.tar.gz
 version-impact.json
+.tools/
+.verification/
