@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/OpenPlexApi/OpenPlexApi.TypeScript.SDK/compare/v0.2.0...v0.2.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* anchor release proposal to published SDK input ([d8f4008](https://github.com/OpenPlexApi/OpenPlexApi.TypeScript.SDK/commit/d8f400881cab4d9de0e843be4a2308724f13d6f5))
+* credit OpenPlex API in generated npm package metadata ([1692099](https://github.com/OpenPlexApi/OpenPlexApi.TypeScript.SDK/commit/1692099ec5c433aebe35dff58bfd7159e5ba21eb))
+
 ## [0.2.0](https://github.com/OpenPlexApi/OpenPlexApi.TypeScript.SDK/compare/v0.1.0...v0.2.0) (2026-12-11)
 
 
