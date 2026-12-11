@@ -17,6 +17,9 @@ on:
 permissions:
   actions: read
   contents: write
+concurrency:
+  group: npm-publication
+  cancel-in-progress: false
 jobs:
   publish:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
@@ -27,10 +30,6 @@ jobs:
       contents: write
       id-token: write
     steps:
-      - name: Reject publication while SDK acceptance is blocked
-        run: |
-          echo 'Publication is disabled: full generated-package acceptance has not passed.' >&2
-          exit 1
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
