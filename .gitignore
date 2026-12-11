@@ -1,5 +1,5 @@
 node_modules/
-src/
+/src/
 dist/
 temp/
 candidate/
@@ -7,3 +7,4 @@ candidate.tar.gz
 version-impact.json
 .tools/
 .verification/
+generator/classes/

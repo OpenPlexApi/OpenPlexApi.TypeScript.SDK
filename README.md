@@ -2,7 +2,7 @@
 
 Generated TypeScript Fetch client for OpenPlex API. Package releases are independently versioned from the API specification.
 
-**Release blocked:** the audit found incorrect routing for clients mixing operation-specific server prefixes (for example GeoIP and webhooks), and missing JSON negotiation headers. The regression test is intentionally failing until the generator exposes or correctly applies that metadata. Do not publish this SDK or treat the earlier green build as complete runtime acceptance.
+Operation-specific service routing and JSON negotiation are implemented by a small tracked Java generator extension and native TypeScript template overrides. The extension is compiled against the checksum-pinned OpenAPI Generator 7.28.0 JAR; no emitted source is rewritten.
 
 ## Install and use
 
@@ -10,7 +10,7 @@ Generated TypeScript Fetch client for OpenPlex API. Package releases are indepen
 npm install openplexapi
 ```
 
-Generated service clients accept `Configuration` from the generated package, including separate base paths, API keys and Fetch overrides. Configure each service client with its own destination and credentials; do not share credentials between PMS and hosted services.
+Generated service clients accept `Configuration`, including a caller-controlled base origin, API keys and Fetch overrides. Without an override, cloud operations use their declared service URL. With an override, the client retains its configured prefix and adds the operation's service path without duplicating an existing prefix. PMS operations retain the configured PMS base path. JSON operations default to `Accept: application/json`, while explicit configuration headers and per-request overrides remain respected. Configure each service client with its own destination and credentials; do not share credentials between PMS and hosted services.
 
 ## Generation and release
 
@@ -29,4 +29,4 @@ API compatibility review uses API Extractor and its public API report. The candi
 
 ## Verified locally
 
-Clean generation from the checksum-verified spec `v0.3.0` builds successfully. Tests run against the packed and installed tarball verify account headers/destination, repeated webhook URL form fields and the empty sentinel. Version-gate tests reject stale review evidence and insufficient bumps. Workflow provenance tests accept the selected successful attempt and reject wrong attempts, failed runs and wrong branches. These checks do not replace the still-pending live GitHub/registry rehearsal.
+Clean generation from the checksum-verified spec `v0.3.0` builds successfully. Five tests against the packed and installed tarball verify cloud service routing, JSON negotiation, explicit Accept preservation, service-prefix deduplication, PMS reverse-proxy paths, account headers, repeated webhook URL form fields and the empty sentinel. Version-gate tests reject stale review evidence and insufficient bumps. These checks do not replace registry publication verification.

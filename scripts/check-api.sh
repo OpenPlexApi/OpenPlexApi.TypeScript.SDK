@@ -8,7 +8,7 @@ candidate=$1 spec_sha=$2
 npm run build >/dev/null
 node_modules/.bin/api-extractor run --local >/dev/null
 api_report_sha=$(sha256sum etc/openplexapi.api.md | cut -d' ' -f1)
-config_sha=$({ sha256sum api-extractor.json openapi-generator-config.yaml package.json package-lock.json tsconfig.json .github/workflows/candidate.yml; find templates -type f -print0 | sort -z | xargs -0 sha256sum; } | sha256sum | cut -d' ' -f1)
+config_sha=$({ sha256sum api-extractor.json openapi-generator-config.yaml package.json package-lock.json tsconfig.json .github/workflows/candidate.yml; find templates generator/src -type f -print0 | sort -z | xargs -0 sha256sum; } | sha256sum | cut -d' ' -f1)
 source_sha=$(find src/src -type f -name '*.ts' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
 baseline=initial baseline_ref=initial baseline_report_sha=initial spec_bump=none commit_bump=none
 releases=$(gh release list --repo "$GITHUB_REPOSITORY" --json tagName,isDraft --jq '[.[] | select(.isDraft == false) | .tagName] | .[0] // empty') || { echo 'Unable to resolve the published SDK baseline.' >&2; exit 1; }
