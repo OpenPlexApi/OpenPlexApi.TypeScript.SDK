@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/OpenPlexApi/OpenPlexApi.TypeScript.SDK/compare/v0.2.1...v0.2.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* synchronize npm README with approved SDK documentation ([2aa66d6](https://github.com/OpenPlexApi/OpenPlexApi.TypeScript.SDK/commit/2aa66d661420813ad495410a5275b320e70a0a69))
+
 ## [0.2.1](https://github.com/OpenPlexApi/OpenPlexApi.TypeScript.SDK/compare/v0.2.0...v0.2.1) (2026-12-11)
 
 
