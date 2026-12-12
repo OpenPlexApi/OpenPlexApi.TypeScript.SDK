@@ -2,6 +2,8 @@
 
 TypeScript client for Plex Media Server and Plex-hosted APIs. The npm package is independently versioned from the API specification. The 0.2.1 release is available as [`openplexapi@0.2.1`](https://www.npmjs.com/package/openplexapi/v/0.2.1); see the [GitHub releases](https://github.com/OpenPlexApi/OpenPlexApi.TypeScript.SDK/releases) for later releases.
 
+Browse the [OpenPlex API reference](https://openplexapi.github.io/OpenPlexApi.Specification/docs/) for endpoints, authentication requirements, and response schemas.
+
 ## Install
 
 ```sh
