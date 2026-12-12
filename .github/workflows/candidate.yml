@@ -80,16 +80,20 @@ jobs:
           SPEC_SHA256: ${{ env.SPEC_SHA256 }}
           GH_TOKEN: ${{ github.token }}
         run: npm run version-gate -- "$CANDIDATE_VERSION" "$SPEC_SHA256"
-      - run: npm run build
       - name: Pack and test generated package
         run: |
           set -euo pipefail
-          mkdir -p candidate
+          npm run build
+          mkdir -p candidate "$RUNNER_TEMP/package-test"
+          cp README.md src/README.md
           npm pack ./src --ignore-scripts --pack-destination candidate
-          mkdir -p "$RUNNER_TEMP/package-test"
-          npm install --prefix "$RUNNER_TEMP/package-test" --ignore-scripts --no-save "$GITHUB_WORKSPACE"/candidate/*.tgz
+          packages=("$GITHUB_WORKSPACE"/candidate/*.tgz)
+          test "${#packages[@]}" = 1
+          package="${packages[0]}"
+          tar -xOf "$package" package/README.md | cmp - README.md
+          npm install --prefix "$RUNNER_TEMP/package-test" --ignore-scripts --no-save "$package"
           NODE_PATH="$RUNNER_TEMP/package-test/node_modules" npm test
-          cp -a src package.json package-lock.json candidate/
+          cp -a src package.json package-lock.json README.md candidate/
           cat > candidate/generation-manifest.json <<EOF
           {"schemaVersion":1,"spec":{"repository":"OpenPlexApi/OpenPlexApi.Specification","version":"${SPEC_TAG#v}","tag":"$SPEC_TAG","commit":"$SPEC_SHA","bundleAsset":"plex-open-api.yaml","bundleSha256":"$SPEC_SHA256"},"sdk":{"repository":"$GITHUB_REPOSITORY","inputCommit":"$SDK_SHA","language":"typescript","version":"$SDK_VERSION"},"generator":{"name":"OpenAPI Generator","version":"7.28.0","jarSha256":"$(sha256sum "$RUNNER_TEMP/openapi-generator-cli.jar"|cut -d' ' -f1)","generator":"typescript-fetch"},"configuration":{"path":"openapi-generator-config.yaml","sha256":"$(sha256sum openapi-generator-config.yaml|cut -d' ' -f1)"},"build":{"node":"$(node --version)","npm":"$(npm --version)","lockSha256":"$(sha256sum package-lock.json|cut -d' ' -f1)","runUrl":"$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"},"verification":{"build":"passed","behavior":"passed"}}
           EOF

@@ -68,6 +68,8 @@ jobs:
           packages=("$exact"/*.tgz)
           test "${#packages[@]}" = 1
           tar -xOf "${packages[0]}" package/package.json | jq -e --arg version "$version" '.name == "openplexapi" and .version == $version'
+          tar -xOf "${packages[0]}" package/README.md | cmp - "$exact/README.md"
+          git show "$CANDIDATE_SHA:README.md" | cmp - "$exact/README.md"
           {
             echo "SDK_VERSION=$version"
             echo "EXACT=$exact"
@@ -82,7 +84,8 @@ jobs:
           git checkout --detach "$source_sha"
           rsync -r --delete "$EXACT/src/" src/
           cp "$EXACT/package.json" "$EXACT/package-lock.json" .
-          git add -f -A -- src package.json package-lock.json
+          cp "$EXACT/README.md" README.md
+          git add -f -A -- src package.json package-lock.json README.md
           tree=$(git write-tree)
           tag="v$SDK_VERSION"
           if git show-ref --verify --quiet "refs/tags/$tag"; then
